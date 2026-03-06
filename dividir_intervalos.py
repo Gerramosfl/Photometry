@@ -43,10 +43,8 @@ def procesar_archivo(ruta_archivo, intervalo, progress_bar, status_label, btn_pr
         carpeta_salida = os.path.join(directorio_base, f"{nombre_base}_procesado_{intervalo}min")
         os.makedirs(carpeta_salida, exist_ok=True)
 
-        progress_bar['maximum'] = num_intervalos * 2
-
-        # Process and save each interval
-        dataframes = []
+        # Process, save CSV and TTL per interval in its own subfolder
+        progress_bar['maximum'] = num_intervalos
         for i in range(num_intervalos):
             inicio = i * frames_por_intervalo
             fin = (i + 1) * frames_por_intervalo
@@ -55,27 +53,23 @@ def procesar_archivo(ruta_archivo, intervalo, progress_bar, status_label, btn_pr
             df_intervalo = pd.concat([pd.DataFrame([primera_fila_original]), df_intervalo], ignore_index=True)
             df_intervalo['FrameCounter'] = range(len(df_intervalo))
             df_intervalo['Flags'] = df_intervalo['Flags'].astype(int)
-            dataframes.append(df_intervalo)
 
-            nombre_nuevo = os.path.join(carpeta_salida, f'{nombre_base}_procesado{i+1}.csv')
+            subcarpeta = os.path.join(carpeta_salida, f'intervalo{i+1}')
+            os.makedirs(subcarpeta, exist_ok=True)
+
+            nombre_nuevo = os.path.join(subcarpeta, f'{nombre_base}_procesado{i+1}.csv')
             df_intervalo.to_csv(nombre_nuevo, index=False, encoding='utf-8')
 
-            progress_bar['value'] = i + 1
-            status_label.config(text=f"Guardando intervalo {i+1} de {num_intervalos}...")
-            root.update()
-
-        # Generate TTL files
-        for i, df_intervalo in enumerate(dataframes, start=1):
             timestamps_aleatorios = random.sample(list(df_intervalo['Timestamp']), 4)
             df_ttl = pd.DataFrame({
                 'Timestamp': timestamps_aleatorios,
                 'TTL': [True] * 4
             })
-            nombre_ttl = os.path.join(carpeta_salida, f'TTL_ts0_intervalo{i}.csv')
+            nombre_ttl = os.path.join(subcarpeta, f'TTL_ts0_intervalo{i+1}.csv')
             df_ttl.to_csv(nombre_ttl, index=False, header=False)
 
-            progress_bar['value'] = num_intervalos + i
-            status_label.config(text=f"Generando TTL {i} de {num_intervalos}...")
+            progress_bar['value'] = i + 1
+            status_label.config(text=f"Procesando intervalo {i+1} de {num_intervalos}...")
             root.update()
 
         status_label.config(text=f"Listo. {num_intervalos} intervalos guardados en:\n{carpeta_salida}")
